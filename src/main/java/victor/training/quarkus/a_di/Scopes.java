@@ -4,6 +4,7 @@ import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.jboss.logging.Logger;
@@ -37,16 +38,31 @@ public class Scopes {
   @Inject Counter c2;   // @Dependent => ALTA instanta
   @Inject SharedCounter s1;
   @Inject SharedCounter s2;
+  @Inject ApplicationCounter a1;
+  @Inject ApplicationCounter a2;
+  @Inject Instance<ApplicationCounter> applicationCounter;
+  @Inject Instance<PojoCounter> pojoCounter;
 
+//  @EventListener(ApplicationStartingEvent)
   void onStart(@Observes StartupEvent ev) {
     c1.increment(); c1.increment();
     c2.increment();
     s1.increment(); s1.increment();
     s2.increment();
+    a1.increment(); a1.increment();
+    a2.increment();
     log.infof("@Dependent      => c1=%d, c2=%d   (instante diferite, ca @Scope(\"prototype\"))",
         c1.value(), c2.value());
     log.infof("@Singleton      => s1=%d, s2=%d   (aceeasi instanta, ca default-ul din Spring)",
         s1.value(), s2.value());
+    log.infof("@ApplicationScoped => a1=%d, a2=%d   (aceeasi instanta contextuala, prin client proxy)",
+        a1.value(), a2.value());
+    if (applicationCounter.isResolvable()) {
+      log.infof("Instance<ApplicationCounter>.get() => value=%d   (.get() doar dupa .isResolvable())",
+          applicationCounter.get().value());
+    }
+    log.infof("POJO fara scope => bean CDI rezolvabil? %s   (nu: injectarea directa ar opri build-ul)",
+        pojoCounter.isResolvable());
   }
 }
 
@@ -59,6 +75,19 @@ class Counter {
 
 @Singleton
 class SharedCounter {
+  private int n;
+  void increment() { n++; }
+  int value() { return n; }
+}
+
+@ApplicationScoped
+class ApplicationCounter {
+  private int n;
+  void increment() { n++; }
+  int value() { return n; }
+}
+
+class PojoCounter {
   private int n;
   void increment() { n++; }
   int value() { return n; }

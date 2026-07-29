@@ -67,6 +67,7 @@ public class TrainingResource {
   @PUT
   @Path("/{id}")
   public void updateTraining(@PathParam("id") Long id, @Valid TrainingDto dto) {
+//    Thread.sleep(10000);
     trainingService.updateTraining(id, dto);
   }
 

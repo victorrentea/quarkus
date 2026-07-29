@@ -14,3 +14,9 @@ insert into MyEntity(id, name) values (1, 'INITIAL');
 insert into MyEntity_tags(MyEntity_id, tag) values (1, 'tag1');
 insert into MyEntity_tags(MyEntity_id, tag) values (1, 'tag2');
 alter sequence MyEntity_SEQ restart with 50;
+
+-- i_panache: ⚠️ tabelul e app_user, nu user (USER e cuvant rezervat in H2 si in Postgres)
+insert into app_user(id, name, email) values (1, 'Ana', 'ana@gmail.com');
+insert into app_user(id, name, email) values (2, 'Bogdan', 'bogdan@gmail.com');
+insert into app_user(id, name, email) values (3, 'Cristi', 'cristi@yahoo.com');
+alter sequence app_user_SEQ restart with 50;

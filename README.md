@@ -6,7 +6,7 @@ Fiecare fișier are în Javadoc tabelul Spring ↔ Quarkus pentru subiectul lui.
 
 ```bash
 ./mvnw quarkus:dev     # live reload, Dev UI pe http://localhost:8085/q/dev
-./mvnw test            # 5 teste
+./mvnw test            # 12 teste
 ```
 Portul e **8085**, ca să poți ține `spring-app` pornit pe 8080 și să compari.
 
@@ -108,6 +108,28 @@ Ce nu se schimbă: excepția din thread-ul secundar tot dispare · `.get()` tot 
 ### [`h_ops/`](src/main/java/victor/training/quarkus/h_ops/) — Actuator
 `/actuator/*` ⇒ **`/q/*`** (⚠️ schimbă probe-urile din k8s). `HealthIndicator` ⇒ `HealthCheck` + `@Liveness`/`@Readiness`. Micrometer `@Timed` — ⭐ **exact aceeași adnotare**. Nimic de expus manual, și poți muta tot `/q` pe alt port. → [`TeacherBioHealthCheck.java`](src/main/java/victor/training/quarkus/h_ops/TeacherBioHealthCheck.java)
 
+### [`i_panache/`](src/main/java/victor/training/quarkus/i_panache/) — mini-exemplu de persistență cu Panache
+CRUD complet pe o entitate, în stil **Active Record**, de la entitate până la test. E varianta scurtă a lui `e_rest` + `f_tx`, într-un singur pachet, dacă vrei să vezi tot lanțul dintr-o bucată.
+
+`User extends PanacheEntity` (îți dă `id`-ul gratis; `PanacheEntityBase` doar când vrei id-ul tău), câmpuri **publice**, iar query-ul e o **metodă statică pe clasa entitate** — fără repository injectat: → [`User.java`](src/main/java/victor/training/quarkus/i_panache/User.java)
+
+```java
+@ApplicationScoped
+public class UserService {
+  public List<User> getGmailUsers() {
+    // You call the static methods directly on the Entity class
+    return User.findByEmailDomain("@gmail.com");
+  }
+}
+```
+⚠️ **Fără repository ≠ fără tranzacții**: citirile merg fără `@Transactional`, dar orice `persist()`/`delete()` fără tranzacție aruncă `TransactionRequiredException`. → [`UserService.java`](src/main/java/victor/training/quarkus/i_panache/UserService.java)
+
+⚠️ `findByEmailEndingWith(...)` **nu se generează din nume** — scrii `find("email like ?1", Sort.by("name"), ...)`. Și `findById` întoarce **null**, nu `Optional`.
+
+⚠️ `USER` e cuvânt rezervat în H2 (și în Postgres) ⇒ `@Table(name = "app_user")`. Clasa rămâne `User`, HQL-ul scrie tot `User`.
+
+⭐ La test: `@DataJpaTest` nu există (nu-ți trebuie slices când contextul pornește în ~1s), iar adnotarea care face **rollback** la finalul testului e **`@TestTransaction`** — ⚠️ `@Transactional` pe un test în Quarkus **comite**. → [`UserServiceTest`](src/test/java/victor/training/quarkus/i_panache/UserServiceTest.java), [`UserResourceTest`](src/test/java/victor/training/quarkus/i_panache/UserResourceTest.java)
+
 ---
 
 ## Endpoint-uri de jucat
@@ -123,6 +145,9 @@ curl "localhost:8085/jpa/lazy-alt-thread?managed=false"
 curl localhost:8085/jpa/write-behind                 # unde apare INSERT-ul în log?
 time curl localhost:8085/api/drink                   # 1s+1s ⇒ 1s
 curl localhost:8085/api/trainings                    # de 2 ori: MISS apoi HIT
+curl localhost:8085/api/users/gmail                  # User.findByEmailDomain("@gmail.com")
+curl -X POST localhost:8085/api/users -H 'Content-Type: application/json' \
+     -d '{"name":"Dan","email":"dan@gmail.com"}'     # persist() ⇒ id populat în răspuns
 curl localhost:8085/q/health && curl localhost:8085/q/metrics
 ```
 

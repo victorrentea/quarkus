@@ -1,6 +1,7 @@
 package victor.training.quarkus.a_di;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import lombok.RequiredArgsConstructor;
 import victor.training.quarkus.b_config.Props;
 
 /**
@@ -19,18 +20,14 @@ import victor.training.quarkus.b_config.Props;
  * Aici: {@link MailServiceImpl} si {@link MailServiceDummy} se exclud prin profil (d),
  * iar {@link MailServiceLoud} e scos din competitie cu un qualifier propriu (b).
  */
-@ApplicationScoped
+@ApplicationScoped // singleton
+@RequiredArgsConstructor
 public class Y {
   private final MailService mailService;
   private final Props props;
 
-  public Y(MailService mailService, Props props) {
-    this.mailService = mailService;
-    this.props = props;
-  }
-
   public int logic() {
-    mailService.sendEmail("Go to gate " + props.gate());
+    mailService.sendEmail("Go to gate3 " + props.gate());
     return 1;
   }
 }

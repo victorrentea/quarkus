@@ -12,6 +12,7 @@ import victor.training.quarkus.g_async.drinks.DillyDilly;
 import victor.training.quarkus.g_async.drinks.Vodka;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 
 /**
  * ZIUA 2: doua apeluri remote independente, pornite in paralel (1s + 1s ⇒ 1s).
@@ -37,14 +38,13 @@ public class BarResource {
   @Inject ManagedExecutor executor;
 
   @GET
+  @RunOnVirtualThread
   @Timed   // aceeasi adnotare Micrometer ca in Spring; metrica apare in /q/metrics
   public DillyDilly drink() throws Exception {
     log.debug("Submitting my order");
 
     var beerPromise = CompletableFuture.supplyAsync(drinksClient::pourBeer, executor);
     var vodkaPromise = CompletableFuture.supplyAsync(drinksClient::pourVodka, executor);
-    // ⚠️ Fara al doilea argument (executor) ai fi cazut, ca in Spring, pe ForkJoinPool.commonPool:
-    //    nCPU-1 threaduri, partajat cu parallelStream, configurabil doar din flag de JVM.
 
     Beer beer = beerPromise.get();     // 1s 🥺 — blocheaza thread-ul de request
     Vodka vodka = vodkaPromise.get();  // 0s
@@ -52,6 +52,16 @@ public class BarResource {
     drinksClient.sendNotification("Dilly");  // fire-and-forget pe event bus
     log.debug("HTTP thread released");
     return new DillyDilly(beer, vodka);
+  }
+
+  @GET
+  @Path("/nonblocking")
+  public CompletionStage<DillyDilly> drinkNeblocant() {
+//    Thread.sleep(1000);//l-ai nenorocit pe quarkus ca el crede ca e endpoint non blocant inturcat intoarce primitive future
+    var beer = CompletableFuture.supplyAsync(drinksClient::pourBeer, executor);
+    var vodka = CompletableFuture.supplyAsync(drinksClient::pourVodka, executor);
+    return beer.thenCombine(vodka, DillyDilly::new);
+
   }
 
   /**
